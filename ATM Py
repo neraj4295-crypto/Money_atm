@@ -1,0 +1,62 @@
+import requests
+import time
+import random
+from threading import Thread, Lock
+
+# --- CONFIGURATION (Links Fixed) ---
+TARGET_LINKS = [
+    "https://shrinkme.click/aJbG", 
+    "https://shrinkme.click/6l6TCC7"
+]
+
+PROXY_API = "https://api.proxyscrape.com/v2/?request=getproxies&protocol=http&timeout=10000&country=all&ssl=all&anonymity=all"
+
+history = {link: {"hits": 0, "ips": []} for link in TARGET_LINKS}
+lock = Lock()
+
+def get_proxies():
+    try:
+        r = requests.get(PROXY_API, timeout=10)
+        return list(set(r.text.strip().split('\r\n')))
+    except: return []
+
+def master_engine(bot_id):
+    while True:
+        proxies = get_proxies()
+        if not proxies:
+            time.sleep(10)
+            continue
+        
+        for ip in proxies:
+            if not ip: continue
+            for link in TARGET_LINKS:
+                if ip in history[link]["ips"]: continue 
+                
+                try:
+                    proxy_dict = {"http": f"http://{ip}", "https": f"http://{ip}"}
+                    headers = {
+                        'User-Agent': f'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{random.randint(110, 122)}.0.0.0 Safari/537.36',
+                        'Referer': 'https://www.google.com/'
+                    }
+                    
+                    requests.get(link, headers=headers, proxies=proxy_dict, timeout=12)
+                    
+                    with lock:
+                        history[link]["hits"] += 1
+                        history[link]["ips"].append(ip)
+                    
+                    print(f"💰 [BOT-{bot_id}] | SUCCESS | Link: {link[-4:]} | IP: {ip} | Total: {history[link]['hits']}")
+                    
+                    time.sleep(random.randint(45, 85))
+                except:
+                    continue
+
+# 50 BOTS SYSTEM
+print("🔥 ULTRA-STRONG ATM MACHINE ONLINE 🔥")
+for i in range(1, 51):
+    t = Thread(target=master_engine, args=(i,), daemon=True)
+    t.start()
+    time.sleep(0.1)
+
+while True:
+    time.sleep(10)
